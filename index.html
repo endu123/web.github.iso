@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title >Daily Work Activity Report</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+	  min-height: 100vh;
+      line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a5f, #2d6a9f);
+      color: white;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    header h1 { font-size: 1.3rem;}
+    header span { font-size: 0.85rem; opacity: 0.9; font-weight: 500; }
+    
+    .container { max-width: 1100px; margin: 0 auto; padding: 20px 16px; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .card h2 {
+      font-size: 1.1rem;
+      color: #1e3a5f;
+      margin-bottom: 16px;
+      border-bottom: 2px solid #e2e8f0;
+      padding-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 15px;
+    }
+    label { font-size: 0.8rem; color: #4a5568; display: block; margin-bottom: 5px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: all 0.2s;
+      background: #fff;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #2d6a9f; box-shadow: 0 0 0 3px rgba(45, 106, 159, 0.1); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .task-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+    }
+    .full { grid-column: 1 / -1; }
+
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: #2d6a9f; color: white; }
+    .btn-primary:hover { background: #1e3a5f; transform: translateY(-1px); }
+    .btn-success { background: #16a34a; color: white; }
+    .btn-success:hover { background: #14532d; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-outline { background: white; color: #2d6a9f; border: 1.5px solid #2d6a9f; }
+    .btn-outline:hover { background: #e8f0fb; }
+    .btn-copy { background: #7c3aed; color: white; }
+    .btn-copy:hover { background: #5b21b6; }
+
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+
+    .table-container { overflow-x: auto; margin-top: 10px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; background: white; min-width: 1000px; }
+    thead tr { background: #f8fafc; border-bottom: 2px solid #e2e8f0; }
+    th { padding: 12px 10px; text-align: left; color: #4a5568; font-weight: 700; }
+    td { padding: 12px 10px; border-bottom: 1px solid #edf2f7; vertical-align: top; }
+    tbody tr:hover { background: #f7fafc; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-done { background: #dcfce7; color: #166534; }
+    .badge-inprogress { background: #fef9c3; color: #854d0e; }
+    .badge-pending { background: #fee2e2; color: #991b1b; }
+    .badge-escalated { background: #ede9fe; color: #5b21b6; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 15px;
+    }
+    .summary-box {
+      text-align: center;
+      padding: 20px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      transition: transform 0.2s;
+    }
+    .summary-box .num { font-size: 1.8rem; font-weight: 800; color: #2d6a9f; }
+    .summary-box .lbl { font-size: 0.75rem; color: #718096; margin-top: 4px; font-weight: 600; }
+
+    #reportOutput {
+      background: #1e293b;
+      color: #e2e8f0;
+      border-radius: 8px;
+      padding: 20px;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      max-height: 500px;
+      overflow-y: auto;
+      line-height: 1.6;
+      border: 1px solid #0f172a;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #2d3748;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.3s;
+      pointer-events: none;
+      z-index: 999;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .empty-msg { text-align: center; color: #a0aec0; padding: 40px; font-style: italic; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📋 Daily Work Activity Report</h1>
+  <span id="liveClock"></span>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <h2>👤 Report Details</h2>
+    <div class="meta-grid">
+      <div>
+        <label>Report Name</label>
+        <input type="text" id="reportName" placeholder="e.g. Daily Activity" />
+      </div>
+      <div>
+        <label>Week No</label>
+        <input type="text" id="weekNo" placeholder="e.g. Week 1" />
+      </div>
+       <div>
+        <label>Reporter Name</label>
+        <input type="text" id="reporterName" placeholder="e.g. John Doe" />
+      </div>
+      <div>
+        <label>Section</label>
+        <select id="section">
+          <option value="NID">NID</option>
+          <option value="Optimization">Optimization</option>
+          <option value="Fiber">Fiber</option>
+          <option value="Rollout">Rollout</option>
+        </select> 
+      </div>
+      <div>
+        <label>Report Date</label>
+        <input type="date" id="reportDate" />
+      </div>
+      <div>
+        <label>Reported To</label>
+        <input type="text" id="reportedTo" placeholder="e.g. Manager Name" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>➕ Log Activity</h2>
+    <div class="task-form-grid">
+      <div>
+        <label>Time</label>
+        <input type="time" id="taskTime" />
+      </div>
+      <div>
+        <label>Site ID</label>
+        <input type="text" id="siteId" placeholder="e.g. 1024" />
+      </div>
+      <div>
+        <label>Site Name</label>
+        <input type="text" id="siteName" placeholder="e.g. Downtown_HQ" />
+      </div>
+      <div>
+        <label>NE Type</label>
+        <input type="text" id="neType" placeholder="e.g. BBU3900" />
+      </div>
+      <div>
+        <label>Alarm Name</label>
+        <input type="text" id="alarmName" placeholder="e.g. X2 Interface" />
+      </div>
+      <div>
+        <label>Affected RAT</label>
+        <input type="text" id="affectedRat" placeholder="e.g. 4G / LTE" />
+      </div>
+      <div class="full">
+        <label>Activity Description</label>
+        <input type="text" id="taskDesc" placeholder="What specifically was done?" />
+      </div>
+      <div>
+        <label>Items Changed</label>
+        <select id="boardChange">
+          <option value="None">None</option>
+          <option value="UBBP">UBBP</option>
+          <option value="LBBP">LBBP</option>
+          <option value="UBRI">UBRI</option>
+          <option value="UMPT">UMPT</option>
+          <option value="UPEU">UPEU</option>
+          <option value="SFP module">SFP module</option>
+          <option value="RRU">RRU</option>
+          <option value="RTN">RTN</option>
+          <option value="BBU">BBU</option>
+          <option value="CPRI">CPRI</option>
+          <option value="ISV3">ISV3</option>
+          <option value="ISM8/6">ISM8/6</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div>
+        <label>Status</label>
+        <select id="taskStatus">
+          <option value="Done">✅ Done</option>
+          <option value="In Progress">🔄 In Progress</option>
+          <option value="Pending">⏳ Pending</option>
+          <option value="Escalated">🔍 Escalated</option>
+        </select>
+      </div>
+      <div>
+        <label>Hours Spent</label>
+        <input type="number" id="taskHours" placeholder="0.0" min="0" max="24" step="0.5" />
+      </div>
+      <div class="full">
+        <label>Notes / Blockers (optional)</label>
+        <textarea id="taskNotes" placeholder="Additional details or issues encountered..."></textarea>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="addTask()">➕ Add Activity</button>
+      <button class="btn btn-outline" onclick="autofillTime()">🕐 Use Current Time</button>
+    </div>
+  </div>
+
+  <div class="card" id="summaryCard" style="display:none">
+    <h2>📊 Current Progress</h2>
+    <div class="summary-grid" id="summaryGrid"></div>
+  </div>
+
+  <div class="card">
+    <h2>📝 Activity Log</h2>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 40px;">#</th>
+            <th style="width: 80px;">Time</th>
+            <th>Site Info</th>
+            <th>NE / Alarm</th>
+            <th>Activity Done</th>
+            <th style="width: 120px;">Hardware</th>
+            <th style="width: 110px;">Status</th>
+            <th style="width: 70px;">Hrs</th>
+            <th style="width: 90px;">Action</th>
+          </tr>
+        </thead>
+        <tbody id="taskTableBody">
+          <tr><td colspan="9" class="empty-msg">No activities logged yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>💬 End-of-Day Summary</h2>
+    <div class="meta-grid">
+      <div>
+        <label>Achievements Today</label>
+        <textarea id="achievements" placeholder="Key accomplishments..."></textarea>
+      </div>
+      <div>
+        <label>Blockers / Issues</label>
+        <textarea id="blockers" placeholder="Anything holding you back?"></textarea>
+      </div>
+      <div>
+        <label>Plan for Tomorrow</label>
+        <textarea id="tomorrow" placeholder="What's next?"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>📄 Generated Report</h2>
+    <div class="btn-row" style="margin-bottom:14px;">
+      <button class="btn btn-success" onclick="generateReport()">⚡ Generate Report</button>
+      <button class="btn btn-copy" onclick="copyReport()">📋 Copy Text</button>
+      <button class="btn btn-outline" onclick="printReport()">🖨️ Print / PDF</button>
+      <button class="btn btn-danger" style="margin-left:auto;" onclick="clearAll()">🗑️ Clear All Data</button>
+    </div>
+    <div id="reportOutput">The preview of your formatted report will appear here...</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================================
+   🔐 SUPABASE CONFIG
+================================ */
+const SUPABASE_URL = "https://mtzddbmllywyubelggta.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im10emRkYm1sbHl3eXViZWxnZ3RhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzUxNDMxNzYsImV4cCI6MjA5MDcxOTE3Nn0.YPKhiKbgui9dGh8eRB9h-NrvzqdSSUBo22BLDloHoiA";
+
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let tasks = [];
+
+/* ================================
+   🎯 AUTH UI CONTROL
+================================ */
+function showAuth() {
+  document.body.innerHTML = `
+    <div style="display:flex;justify-content:center;align-items:center;height:100vh;">
+      <div style="background:white;padding:20px;border-radius:10px;width:300px;">
+        <h3>Login</h3>
+        <input id="authEmail" placeholder="Email"><br><br>
+        <input id="authPassword" type="password" placeholder="Password"><br><br>
+        <button onclick="login()">Login</button>
+        <button onclick="signup()">Sign Up</button>
+      </div>
+    </div>
+  `;
+}
+
+function showApp() {
+  document.body.style.display = 'block';
+}
+
+/* ================================
+   🔐 AUTH FUNCTIONS
+================================ */
+async function signup() {
+  const email = document.getElementById('authEmail').value;
+  const password = document.getElementById('authPassword').value;
+
+  const { error } = await supabase.auth.signUp({ email, password });
+
+  if (error) alert(error.message);
+  else alert("Check your email!");
+}
+
+async function login() {
+  const email = document.getElementById('authEmail').value;
+  const password = document.getElementById('authPassword').value;
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    alert(error.message);
+  } else {
+    currentUser = data.user;
+    location.reload(); // reload to init app
+  }
+}
+
+async function logout() {
+  await supabase.auth.signOut();
+  location.reload();
+}
+
+/* ================================
+   🚀 INIT APP
+================================ */
+window.onload = async () => {
+  const { data } = await supabase.auth.getSession();
+
+  if (!data.session) {
+    showAuth();
+    return;
+  }
+
+  currentUser = data.session.user;
+
+  initUI();
+  loadTasks();
+};
+
+/* ================================
+   🧠 INIT UI
+================================ */
+function initUI() {
+  const now = new Date();
+  document.getElementById('reportDate').value =
+    now.toISOString().split('T')[0];
+
+  autofillTime();
+  updateClock();
+  setInterval(updateClock, 1000);
+}
+
+/* ================================
+   ➕ ADD TASK (SAVE TO DB)
+================================ */
+async function addTask() {
+  const desc = document.getElementById('taskDesc').value.trim();
+  const siteId = document.getElementById('siteId').value.trim();
+
+  if (!desc || !siteId) {
+    showToast('⚠️ Required fields missing');
+    return;
+  }
+
+  const { error } = await supabase.from('tasks').insert([{
+    user_id: currentUser.id,
+    time: taskTime.value,
+    site_id: siteId,
+    site_name: siteName.value,
+    ne_type: neType.value,
+    alarm_name: alarmName.value,
+    affected_rat: affectedRat.value,
+    description: desc,
+    board_change: boardChange.value,
+    status: taskStatus.value,
+    hours: parseFloat(taskHours.value) || 0,
+    notes: taskNotes.value
+  }]);
+
+  if (error) showToast(error.message);
+  else {
+    showToast("✅ Saved");
+    loadTasks();
+  }
+}
+
+/* ================================
+   📥 LOAD TASKS
+================================ */
+async function loadTasks() {
+  const { data, error } = await supabase
+    .from('tasks')
+    .select('*')
+    .eq('user_id', currentUser.id) // 🔒 SECURITY FILTER
+    .order('time', { ascending: true });
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  tasks = data.map(t => ({
+    id: t.id,
+    time: t.time,
+    siteId: t.site_id,
+    siteName: t.site_name,
+    neType: t.ne_type,
+    alarmName: t.alarm_name,
+    affectedRat: t.affected_rat,
+    desc: t.description,
+    boardChange: t.board_change,
+    status: t.status,
+    hours: t.hours,
+    notes: t.notes
+  }));
+
+  renderTable();
+  renderSummary();
+}
+
+/* ================================
+   🗑️ DELETE TASK (FIXED)
+================================ */
+async function deleteTask(id) {
+  await supabase.from('tasks').delete().eq('id', id);
+  loadTasks();
+}
+
+/* ================================
+   🔄 REAL-TIME SYNC
+================================ */
+supabase.channel('tasks')
+  .on('postgres_changes',
+    { event: '*', schema: 'public', table: 'tasks' },
+    () => loadTasks()
+  )
+  .subscribe();
+
+/* ================================
+   ⏰ UTIL FUNCTIONS
+================================ */
+function updateClock() {
+  const now = new Date();
+  liveClock.textContent =
+    now.toLocaleDateString() + ' | ' + now.toLocaleTimeString();
+}
+
+function autofillTime() {
+  const now = new Date();
+  taskTime.value = now.toTimeString().slice(0,5);
+}
+
+/* ================================
+   🔔 TOAST
+================================ */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
